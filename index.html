@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="he">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תמונות של אריק</title>
+<style>
+/* Layout: one full-screen black stage, two stacked images that cross-fade. Single dark look on purpose (TV projection). */
+:root {
+  --bg: #000;
+  --fg: #f2efe9;
+  --hint-bg: rgba(20, 18, 16, 0.72);
+  --font: "Assistant", "Arial Hebrew", "Arial", sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); overflow: hidden; cursor: none; }
+#stage { position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: var(--bg); }
+#stage img {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  max-width: none; object-fit: contain;
+  opacity: 0; transition: opacity 1.6s ease-in-out; -webkit-transition: opacity 1.6s ease-in-out;
+}
+#stage img.on { opacity: 1; }
+body.active { cursor: default; }
+#controls {
+  position: fixed; bottom: 7%; left: 0; right: 0; z-index: 5;
+  text-align: center; font-family: var(--font); direction: rtl;
+  opacity: 1; transition: opacity 0.8s; -webkit-transition: opacity 0.8s;
+}
+#controls.gone { opacity: 0; pointer-events: none; }
+#fsBtn {
+  display: inline-block; font-family: var(--font); font-size: 30px; font-weight: 600;
+  color: var(--fg); background: var(--hint-bg);
+  border: 2px solid rgba(243, 239, 232, 0.35); border-radius: 999px;
+  padding: 16px 38px 16px 34px; cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.2s;
+}
+#fsBtn svg {
+  width: 30px; height: 30px; vertical-align: -6px; margin-left: 12px;
+  fill: none; stroke: var(--fg); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round;
+}
+#fsBtn:hover, #fsBtn:focus { background: rgba(60, 54, 48, 0.9); border-color: var(--fg); outline: none; transform: scale(1.04); }
+#fsMsg {
+  display: inline-block; margin-top: 16px; max-width: 80%;
+  background: var(--hint-bg); color: var(--fg); font-size: 24px;
+  padding: 12px 24px; border-radius: 10px;
+}
+#fsMsg[hidden] { display: none; }
+#dbg {
+  margin-top: 12px; font-size: 18px; color: var(--fg); opacity: 0.75; direction: rtl;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+#paused {
+  position: fixed; top: 4%; right: 4%; font-family: var(--font); font-size: 22px;
+  background: var(--hint-bg); padding: 8px 18px; border-radius: 10px; direction: rtl;
+}
+@media (prefers-reduced-motion: reduce) { #stage img { transition: none; } }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <img id="a" alt="">
+  <img id="b" alt="">
+</div>
+<div id="controls">
+  <button id="fsBtn" type="button">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    <span id="fsLabel">מסך מלא</span>
+  </button>
+  <div id="dbg">נקלט: (עדיין כלום)</div>
+  <div id="fsMsg" hidden>הדפדפן של הטלוויזיה חוסם מסך מלא. נסו את אפשרות המסך המלא בתפריט של הדפדפן.</div>
+</div>
+<div id="paused" hidden>מושהה</div>
+
+<script>
+(function () {
+  var PHOTOS = ["img/12.jpg","img/45.jpg","img/10.jpg","img/40.jpg","img/50.jpg","img/53.jpg","img/30.jpg","img/16.jpg","img/00.jpg","img/19.jpg","img/24.jpg","img/11.jpg","img/08.jpg","img/29.jpg","img/59.jpg","img/51.jpg","img/21.jpg","img/39.jpg","img/22.jpg","img/47.jpg","img/18.jpg","img/31.jpg","img/28.jpg","img/42.jpg","img/46.jpg","img/58.jpg","img/56.jpg","img/49.jpg","img/17.jpg","img/01.jpg","img/38.jpg","img/33.jpg","img/57.jpg","img/36.jpg","img/14.jpg","img/07.jpg","img/48.jpg","img/43.jpg","img/35.jpg","img/44.jpg","img/15.jpg","img/54.jpg","img/26.jpg","img/27.jpg","img/05.jpg","img/02.jpg","img/13.jpg","img/32.jpg","img/55.jpg","img/37.jpg","img/23.jpg","img/06.jpg","img/34.jpg","img/52.jpg","img/04.jpg","img/41.jpg","img/25.jpg","img/09.jpg"];
+  var SHOW_MS = 7000;
+
+  var imgs = [document.getElementById("a"), document.getElementById("b")];
+  var front = 0, index = -1, timer = null, paused = false, busy = false;
+  var preload = new Image();
+
+  function wrap(i) { return (i % PHOTOS.length + PHOTOS.length) % PHOTOS.length; }
+
+  function show(i) {
+    if (busy) return;
+    busy = true;
+    i = wrap(i);
+    var back = imgs[1 - front];
+    back.onload = function () {
+      back.onload = back.onerror = null;
+      back.className = "on";
+      imgs[front].className = "";
+      front = 1 - front;
+      index = i;
+      busy = false;
+      preload.src = PHOTOS[wrap(i + 1)];
+      schedule();
+    };
+    back.onerror = function () {
+      back.onload = back.onerror = null;
+      busy = false;
+      index = i;
+      show(i + 1);
+    };
+    back.src = PHOTOS[i];
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    if (!paused) timer = setTimeout(function () { show(index + 1); }, SHOW_MS);
+  }
+
+  function togglePause() {
+    paused = !paused;
+    document.getElementById("paused").hidden = !paused;
+    schedule();
+  }
+
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function setFullscreen(on) {
+    var d = document, el = d.documentElement, p = null;
+    try {
+      if (!on && isFullscreen()) {
+        p = (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      } else if (on && !isFullscreen()) {
+        var req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (req) p = req.call(el);
+      }
+      if (p && p["catch"]) p["catch"](function () {});
+    } catch (e) {}
+    poke();
+  }
+  function fullscreen() { setFullscreen(!isFullscreen()); }
+
+  // Play/Pause: pausing leaves full screen, playing enters it
+  function setPlaying(play) {
+    if (paused === play) togglePause();
+    setFullscreen(play);
+  }
+  function playPause() { setPlaying(paused); }
+
+  // ---- full screen button: shows on any activity, hides after a few idle seconds ----
+  var controls = document.getElementById("controls");
+  var fsBtn = document.getElementById("fsBtn");
+  var fsLabel = document.getElementById("fsLabel");
+  var fsMsg = document.getElementById("fsMsg");
+  var IDLE_MS = 15000, FIRST_MS = 30000, idleTimer = null, msgTimer = null, overBtn = false;
+
+  function hideControls() {
+    if (overBtn) { idleTimer = setTimeout(hideControls, IDLE_MS); return; } // never hide under the pointer
+    controls.className = "gone";
+    document.body.className = "";
+    if (document.activeElement === fsBtn) fsBtn.blur();
+  }
+  function poke() {
+    controls.className = "";
+    document.body.className = "active";
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(hideControls, IDLE_MS);
+  }
+  function updateLabel() {
+    fsLabel.textContent = isFullscreen() ? "יציאה ממסך מלא" : "מסך מלא";
+  }
+  function blocked() {
+    fsMsg.hidden = false;
+    poke();
+    clearTimeout(msgTimer);
+    msgTimer = setTimeout(function () { fsMsg.hidden = true; }, 8000);
+  }
+  function requestFromButton() {
+    var want = !isFullscreen();
+    var el = document.documentElement;
+    if (want && !(el.requestFullscreen || el.webkitRequestFullscreen)) { blocked(); return; }
+    setFullscreen(want);
+    if (want) setTimeout(function () { if (!isFullscreen()) blocked(); }, 1200);
+  }
+  // TV remotes send different events for "OK" on a pointer; accept any of them, once per press
+  var lastPress = 0;
+  function pressFromButton(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    var now = +new Date();
+    if (now - lastPress < 700) return;
+    lastPress = now;
+    requestFromButton();
+    keepAwake();
+  }
+  var pressEvents = ["click", "mouseup", "pointerup", "touchend"];
+  for (var pe = 0; pe < pressEvents.length; pe++) fsBtn.addEventListener(pressEvents[pe], pressFromButton);
+  fsBtn.addEventListener("keydown", function (e) {
+    if (e.keyCode === 13 || e.keyCode === 32) { e.preventDefault(); pressFromButton(e); }
+  });
+
+  // Temporary: show which remote events reach the page, to diagnose the TV
+  var dbg = document.getElementById("dbg"), seen = [];
+  function note(label) {
+    var i = seen.indexOf(label);
+    if (i !== -1) seen.splice(i, 1);
+    seen.push(label);
+    if (seen.length > 6) seen.shift();
+    dbg.textContent = "נקלט: " + seen.join(" · ");
+  }
+  var watch = ["mousemove", "mousedown", "mouseup", "click", "pointerdown", "pointerup", "touchstart", "touchend", "wheel"];
+  for (var w = 0; w < watch.length; w++) (function (t) {
+    document.addEventListener(t, function () { note(t); }, true);
+  })(watch[w]);
+  document.addEventListener("keydown", function (e) { note("key " + e.keyCode); }, true);
+  window.addEventListener("focus", function () { note("focus"); });
+  window.addEventListener("blur", function () { note("blur"); });
+  document.addEventListener("fullscreenchange", updateLabel);
+  document.addEventListener("webkitfullscreenchange", updateLabel);
+  var lastMove = 0;
+  document.addEventListener("mousemove", function () {
+    var now = +new Date();
+    if (now - lastMove > 150) { lastMove = now; poke(); }
+  });
+  document.addEventListener("touchstart", poke);
+  fsBtn.addEventListener("mouseover", function () { overBtn = true; poke(); });
+  fsBtn.addEventListener("mouseout", function () { overBtn = false; });
+  poke();
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(hideControls, FIRST_MS); // longer right after the page opens
+
+  function keepAwake() {
+    try {
+      if (navigator.wakeLock) navigator.wakeLock.request("screen")["catch"](function () {});
+    } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) keepAwake(); });
+
+  document.addEventListener("keydown", function (e) {
+    var k = e.keyCode;
+    if (k === 39 || k === 40) { show(index + 1); }          // right / down
+    else if (k === 37 || k === 38) { show(index - 1); }     // left / up
+    else if (k === 13) { fullscreen(); }                    // OK / Enter
+    else if (k === 415) { setPlaying(true); }                         // Play button
+    else if (k === 19) { setPlaying(false); }                         // Pause button
+    else if (k === 32 || k === 179 || k === 10252) { playPause(); }   // space / single Play-Pause button
+    else return;
+    e.preventDefault();
+    poke();
+  });
+  document.addEventListener("click", function () { poke(); keepAwake(); });
+
+  keepAwake();
+  show(0);
+})();
+</script>
+
+</body>
+</html>
