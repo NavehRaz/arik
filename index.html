@@ -76,13 +76,13 @@ body.active { cursor: default; }
 
 <script>
 (function () {
-  var PHOTOS = ["img/40.jpg","img/65.jpg","img/29.jpg","img/22.jpg","img/76.jpg","img/06.jpg","img/35.jpg","img/18.jpg","img/69.jpg","img/08.jpg","img/58.jpg","img/54.jpg","img/70.jpg","img/20.jpg","img/16.jpg","img/42.jpg","img/24.jpg","img/71.jpg","img/13.jpg","img/19.jpg","img/57.jpg","img/72.jpg","img/64.jpg","img/48.jpg","img/55.jpg","img/73.jpg","img/12.jpg","img/10.jpg","img/17.jpg","video/clip.mp4","img/74.jpg","img/05.jpg","img/45.jpg","img/52.jpg","img/75.jpg","img/25.jpg","img/03.jpg","img/38.jpg","img/77.jpg","img/41.jpg","img/56.jpg","img/47.jpg","img/01.jpg","img/78.jpg","img/60.jpg","img/07.jpg","img/31.jpg","img/88.jpg","img/34.jpg","img/68.jpg","img/43.jpg","img/80.jpg","img/28.jpg","img/39.jpg","img/26.jpg","img/49.jpg","img/81.jpg","img/02.jpg","img/44.jpg","img/46.jpg","img/82.jpg","img/14.jpg","img/09.jpg","img/04.jpg","img/83.jpg","img/63.jpg","img/37.jpg","img/23.jpg","img/66.jpg","img/84.jpg","img/00.jpg","img/62.jpg","img/15.jpg","img/85.jpg","img/33.jpg","img/59.jpg","img/11.jpg","img/86.jpg","img/32.jpg","img/51.jpg","img/30.jpg","img/50.jpg","img/87.jpg","img/27.jpg","img/61.jpg","img/36.jpg","img/89.jpg","img/67.jpg","img/53.jpg","img/21.jpg","img/79.jpg"];
+  var PHOTOS = ["photos/039.jpg","photos/011.jpg","photos/089.jpg","photos/065.jpg","photos/028.jpg","photos/006.jpg","photos/035.jpg","photos/016.jpg","photos/069.jpg","photos/107.jpg","photos/093.jpg","photos/012.jpg","photos/087.jpg","photos/064.jpg","photos/121.jpg","photos/112.jpg","photos/014.jpg","photos/098.jpg","photos/000.jpg","photos/023.jpg","photos/027.jpg","photos/101.jpg","photos/076.jpg","photos/062.jpg","photos/040.jpg","photos/070.jpg","photos/053.jpg","photos/029.jpg","photos/073.jpg","photos/019.jpg","photos/008.jpg","photos/117.jpg","photos/074.jpg","photos/045.jpg","photos/104.jpg","photos/126.jpg","photos/120.jpg","photos/001.jpg","photos/047.jpg","photos/037.jpg","photos/092.jpg","photos/026.jpg","video/clip.mp4","photos/020.jpg","photos/061.jpg","photos/018.jpg","photos/072.jpg","photos/034.jpg","photos/090.jpg","photos/010.jpg","photos/091.jpg","photos/052.jpg","photos/059.jpg","photos/119.jpg","photos/049.jpg","photos/032.jpg","photos/041.jpg","photos/068.jpg","photos/088.jpg","photos/057.jpg","photos/024.jpg","photos/077.jpg","photos/124.jpg","photos/066.jpg","photos/031.jpg","photos/042.jpg","photos/100.jpg","photos/113.jpg","photos/060.jpg","photos/123.jpg","photos/017.jpg","photos/097.jpg","photos/036.jpg","photos/009.jpg","photos/051.jpg","photos/083.jpg","photos/079.jpg","photos/102.jpg","photos/015.jpg","photos/114.jpg","photos/055.jpg","photos/110.jpg","photos/048.jpg","photos/096.jpg","photos/125.jpg","photos/071.jpg","video/clip2.mp4","photos/050.jpg","photos/004.jpg","photos/005.jpg","photos/075.jpg","photos/067.jpg","photos/025.jpg","photos/116.jpg","photos/013.jpg","photos/002.jpg","photos/086.jpg","photos/044.jpg","photos/038.jpg","photos/078.jpg","photos/084.jpg","photos/127.jpg","photos/095.jpg","photos/122.jpg","photos/046.jpg","photos/111.jpg","photos/033.jpg","photos/106.jpg","photos/081.jpg","photos/094.jpg","photos/007.jpg","photos/080.jpg","photos/063.jpg","photos/054.jpg","photos/099.jpg","photos/058.jpg","photos/108.jpg","photos/109.jpg","photos/056.jpg","photos/030.jpg","photos/085.jpg","photos/105.jpg","photos/082.jpg","photos/103.jpg","photos/003.jpg","photos/115.jpg","photos/022.jpg","photos/021.jpg","photos/118.jpg","photos/043.jpg"];
   var SHOW_MS = 7000;
 
   var imgs = [document.getElementById("a"), document.getElementById("b")];
   var vid = document.getElementById("v");
   var front = 0, index = -1, timer = null, paused = false, busy = false;
-  var onVideo = false, hadGesture = false;
+  var onVideo = false, hadGesture = false, videoStart = 0, MIN_VIDEO_MS = 7000;
   var preload = new Image();
 
   function wrap(i) { return (i % PHOTOS.length + PHOTOS.length) % PHOTOS.length; }
@@ -111,13 +111,17 @@ body.active { cursor: default; }
       vid.oncanplay = vid.onloadeddata = vid.onerror = null;
       vid.className = "on";
       imgs[front].className = "";
-      onVideo = true; index = i; busy = false;
+      onVideo = true; index = i; busy = false; videoStart = +new Date();
       try { vid.currentTime = 0; } catch (e) {}
       vid.muted = !hadGesture; // sound only once someone has pressed something
       preloadNext(i);
       schedule();
     }
-    vid.onended = function () { if (onVideo && !paused) next(); };
+    vid.onended = function () {
+      if (!onVideo || paused) return;
+      if (+new Date() - videoStart < MIN_VIDEO_MS) { try { vid.currentTime = 0; } catch (e) {} safePlay(); return; } // short clips repeat
+      next();
+    };
     vid.onerror = function () { vid.onerror = null; busy = false; index = i; next(); };
     vid.oncanplay = vid.onloadeddata = reveal;
     if (vid.getAttribute("src") !== src) { vid.setAttribute("src", src); try { vid.load(); } catch (e) {} }
